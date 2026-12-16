@@ -57,8 +57,11 @@ The framework is designed to work with two datasets independently.
 - 49 ALL images.
 
 **ALL-IDB2**
-- Used as a separate dataset for evaluating the architecture.
-- Image counts and class distribution should be obtained from the dataset inspection pipeline rather than assumed.
+- 260 images.
+- Evaluated independently from ALL-IDB1.
+- The archived experiment records the full 260-image dataset across the five outer test folds.
+
+The results archive does not provide a verified class-count breakdown in the summary files, so class-wise dataset counts are not stated here.
 
 Both datasets are processed independently. Dataset-specific preprocessing and class mappings are handled through the data pipeline.
 
@@ -433,25 +436,115 @@ Review the generated:
 
 ---
 
-## 12. Results and Reporting
+## 12. Experimental Results
 
-Results are evaluated independently for ALL-IDB1 and ALL-IDB2.
+The results below are taken from the archived five-fold cross-validation runs for **ALL-IDB1** and **ALL-IDB2**, using model initialization seed 42. Each dataset was evaluated independently.
 
-The final experimental report should contain:
+### 12.1 Overall performance
 
-1. Dataset characteristics and class distributions.
-2. Preprocessing methodology.
-3. Model architecture and configuration.
-4. Cross-validation methodology.
-5. Per-fold training and validation behaviour.
-6. Per-fold test metrics.
-7. Mean and standard deviation of evaluation metrics.
-8. Confusion matrices.
-9. Limitations and observations.
+| Metric | ALL-IDB1 | ALL-IDB2 |
+|---|---:|---:|
+| Number of images | 107 | 260 |
+| Mean accuracy | **97.19%** | **98.08%** |
+| Precision | 98.00% | 97.83% |
+| Sensitivity (Recall) | 96.00% | 98.46% |
+| Specificity | 98.18% | 97.69% |
+| F1-score | 96.95% | 98.08% |
+| Macro F1-score | **97.16%** | **98.07%** |
+| Balanced accuracy | 97.09% | 98.08% |
+| Accuracy standard deviation across folds | 4.24 percentage points | 1.92 percentage points |
 
-Results from different datasets should not be combined into a single performance figure unless the combined evaluation protocol is explicitly defined.
+The reported accuracy, precision, sensitivity, specificity and F1 values are the arithmetic means of the five fold-level metrics. Standard deviations are calculated across the five folds. They should not be interpreted as confidence intervals.
 
-High classification accuracy on a small image dataset should be interpreted carefully. Dataset overlap, image-level dependence, and possible differences between image acquisition conditions must be considered before making generalization claims.
+### 12.2 Dataset-level prediction coverage
+
+Every image was used exactly once as an outer test sample in its dataset's five-fold evaluation.
+
+| Dataset | Total images evaluated | Correct predictions | Incorrect predictions | Pooled accuracy |
+|---|---:|---:|---:|---:|
+| ALL-IDB1 | 107 | 104 | 3 | 97.20% |
+| ALL-IDB2 | 260 | 255 | 5 | 98.08% |
+
+The pooled accuracy in this table is calculated from the total number of correct predictions divided by the total number of images. It can differ slightly from the mean fold accuracy because fold sizes are not necessarily identical.
+
+The aggregate confusion counts across all outer test predictions are:
+
+| Dataset | True Normal (TN) | Normal predicted as ALL (FP) | ALL predicted as Normal (FN) | True ALL (TP) |
+|---|---:|---:|---:|---:|
+| ALL-IDB1 | 57 | 1 | 2 | 47 |
+| ALL-IDB2 | 127 | 3 | 2 | 128 |
+
+Class 0 represents **Normal** and class 1 represents **ALL**.
+
+### 12.3 Fold-wise test accuracy
+
+| Fold | ALL-IDB1 accuracy | ALL-IDB2 accuracy |
+|---|---:|---:|
+| 1 | 100.00% | 96.15% |
+| 2 | 95.45% | 100.00% |
+| 3 | 90.48% | 98.08% |
+| 4 | 100.00% | 100.00% |
+| 5 | 100.00% | 96.15% |
+| **Mean** | **97.19%** | **98.08%** |
+
+ALL-IDB1 Fold 3 has the lowest fold accuracy (90.48%). ALL-IDB2 fold accuracy ranges from 96.15% to 100.00%. Neither dataset achieved perfect classification across all outer test samples.
+
+### 12.4 Training duration and best-checkpoint selection
+
+The maximum training duration was 50 epochs. The table reports the number of epochs recorded in each training history and the epoch with the lowest validation loss.
+
+| Dataset | Fold | Epochs executed | Best epoch |
+|---|---:|---:|---:|
+| ALL-IDB1 | 1 | 50 | 48 |
+| ALL-IDB1 | 2 | 26 | 14 |
+| ALL-IDB1 | 3 | 50 | 50 |
+| ALL-IDB1 | 4 | 34 | 22 |
+| ALL-IDB1 | 5 | 50 | 50 |
+| ALL-IDB2 | 1 | 45 | 34 |
+| ALL-IDB2 | 2 | 31 | 19 |
+| ALL-IDB2 | 3 | 50 | 47 |
+| ALL-IDB2 | 4 | 30 | 18 |
+| ALL-IDB2 | 5 | 37 | 25 |
+
+EarlyStopping ended several runs before the 50-epoch limit. Runs that recorded 50 epochs reached the configured maximum epoch count. The best epoch is selected by minimum validation loss; it is not necessarily the final epoch. The saved outer-test model is the best-validation-loss checkpoint.
+
+### 12.5 Batch Normalization observations
+
+The experiments used standard Keras Batch Normalization behaviour, with momentum 0.9 and epsilon 0.001. The validation process evaluates the model in inference mode, using the moving mean and variance accumulated during training. The archived checkpoints also produced strong outer-test results in inference mode.
+
+These observations show that the trained checkpoints can perform well during inference on the evaluated folds. They do **not**, by themselves, prove that any training-mode/inference-mode discrepancy in Batch Normalization has been eliminated.
+
+| Question | Evidence-based interpretation |
+|---|---|
+| Did the model learn useful features? | The validation and outer-test results indicate that it did. |
+| Can the saved checkpoints classify the held-out folds in inference mode? | Yes; the archived outer-test results support this. |
+| Is there a measurable training/inference Batch Normalization discrepancy? | Not established by the archived aggregate metrics and histories. |
+| Is the Batch Normalization issue definitively resolved? | Cannot be concluded from these results alone. |
+
+The archive contains training histories, fold assignments, predictions, and saved `.keras` models. The aggregate result tables do not expose the internal moving means and variances of the Batch Normalization layers, so no direct numerical claim about those statistics is made here.
+
+### 12.6 Model size and recorded runtime
+
+Each run used a model with **1,131,733 trainable/non-trainable parameters in total**, as reported by the experiment archive.
+
+| Runtime measure | ALL-IDB1 mean across folds | ALL-IDB2 mean across folds |
+|---|---:|---:|
+| Training time per fold | 181.41 s | 386.19 s |
+| Recorded batch-size-1 inference time | 2158.34 ms | 2137.38 ms |
+
+Runtime values are environment-dependent. In particular, the archived batch-size-1 inference measurements should be treated as measurements from the experiment environment, not as hardware-independent latency guarantees.
+
+### 12.7 Interpretation and evaluation limitations
+
+The archived experiments establish that the ARM-Net-inspired model achieved high image-level five-fold cross-validation performance on both datasets under the recorded configuration. The results should nevertheless be interpreted within the scope of the evaluation protocol:
+
+- **Single initialization seed:** All runs used model seed 42. The results do not measure variation across independent model initializations.
+- **Image-level stratification:** The folds are stratified at image level. If multiple images are derived from the same patient or source specimen, image-level splitting may place related samples in different folds. Patient- or specimen-level grouping is preferable when reliable identifiers are available.
+- **Dataset relationship:** The two datasets were evaluated independently. Their results should not be interpreted as evidence of cross-dataset generalization. Any overlap or shared source material between datasets must be considered before making such a claim.
+- **Small datasets:** High accuracy on these datasets is not proof of clinical generalization or diagnostic readiness.
+- **Architecture adaptation:** The implementation is ARM-Net-inspired and is not an exact reproduction of the original paper's architecture or experimental protocol.
+
+The results are intended for academic experimentation. This model is not a clinically validated diagnostic system and must not be used as a substitute for professional medical diagnosis.
 
 ---
 
@@ -488,21 +581,8 @@ This project is intended for academic research and experimentation. It is not a 
 
 ---
 
-## 15. Future Work
 
-Potential extensions include:
-
-- Patient-wise evaluation where reliable patient identifiers are available.
-- Cross-dataset generalization experiments.
-- Grad-CAM and other explainability techniques.
-- Ablation studies of multiscale blocks and attention modules.
-- Comparison with conventional CNN architectures.
-- Evaluation of model calibration and robustness.
-- Testing on larger and more diverse medical-imaging datasets.
-
----
-
-## 16. References
+## 15. References
 
 1. Dutta, T. K., Nayak, D. R., & Zhang, Y.-D. (2024). *ARM-Net: Attention-guided residual multiscale CNN for multiclass brain tumor classification using MR images*. Biomedical Signal Processing and Control, 87, 105421.
 
