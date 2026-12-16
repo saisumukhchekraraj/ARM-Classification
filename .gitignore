@@ -5,17 +5,20 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Jupyter
 .ipynb_checkpoints/
 
-# Data
+# Data - preserve original datasets locally
 data/raw/*
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 
-# Model checkpoints
+# Model checkpoints and weights
 *.h5
 *.keras
 *.weights.h5
@@ -23,12 +26,30 @@ data/processed/*
 checkpoints/
 
 # Experiment outputs
+outputs/
 logs/
 results/checkpoints/
 
+# Generated reports and plots
+*.png
+*.jpg
+*.jpeg
+*.pdf
+
 # Environment variables
 .env
+.env.*
 
 # OS / IDE
 .DS_Store
+Thumbs.db
 .vscode/
+.idea/
+# Processed datasets
+Data/Processed/
+Data/Raw/
+
+# Experiment outputs
+outputs/
+logs/
+results/checkpoints/
