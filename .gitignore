@@ -47,7 +47,7 @@ Thumbs.db
 .idea/
 # Processed datasets
 Data/Processed/
-Data/Raw/ALL_IDB2
+
 
 # Experiment outputs
 outputs/
